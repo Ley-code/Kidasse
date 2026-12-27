@@ -26,6 +26,8 @@ export type Session = {
    * Position in the audio file is atMs + audioLeadMs.
    */
   audioLeadMs: number;
+  /** Set when labeling a YouTube video; `atMs` is then the position in that video. */
+  videoId?: string;
   clockStartedAt: string | null;
   endedAt: string | null;
   marks: Mark[];

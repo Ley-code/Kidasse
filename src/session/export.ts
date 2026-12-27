@@ -30,6 +30,7 @@ export function exportPayload(session: Session) {
       occasionNote: session.occasionNote,
       notes: session.notes,
       audioLeadMs: session.audioLeadMs,
+      videoId: session.videoId ?? null,
       clockStartedAt: session.clockStartedAt,
       endedAt: session.endedAt,
       marks: session.marks.map((mark, index) => {

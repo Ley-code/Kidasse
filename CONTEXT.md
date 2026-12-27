@@ -39,6 +39,10 @@ All in `src/App.tsx`.
 3. Logger. First tap starts the clock and marks that part. **Next** advances the sequence. **Jump** opens the full list. **Undo** drops the last mark and, if none remain, clears the clock. **End** goes to review. A 700ms lock ignores a double tap on Next. A screen wake lock is requested while this screen is open. Every mark is written to `localStorage` immediately. `beforeunload` warns if a clock is running.
 4. Review. Set the voice-memo lead in seconds, notes, timeline with durations, download JSON, resume, delete.
 
+### Labeling from a video (added 27 Dec 2026)
+
+Setup accepts a YouTube link; the session stores `videoId`, the logger embeds YouTube's player (`src/VideoPlayer.tsx`), and `atMs` is the video position. First source: `youtu.be/veHoV4b5qdc`, Janderebaw Media, 3 h 17 m teaching video with the responses as on-screen text. Audio is not downloaded; ask the channel before using its audio for training. It does not replace nave recordings.
+
 ### Section model
 
 `src/liturgy/sections.ts` is a working map, not a critical text. Order follows the common Ethiopian Qidase plus the Anaphora of the Apostles: preparation, liturgy of the word, anaphora, communion, dismissal. Shape follows Brightman’s Ethiopic liturgy and the parish split into preparation, readings, and anaphora. Correct it with a deacon after the first real Sunday. Do not treat the Ge'ez `cue` strings as the full prayer.

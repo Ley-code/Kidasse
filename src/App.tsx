@@ -14,6 +14,8 @@ import {
 } from "./liturgy/sections";
 import { downloadJson } from "./session/export";
 import { newId } from "./session/id";
+import { youtubeId } from "./session/youtube";
+import { VideoPlayer } from "./VideoPlayer";
 import {
   blankSession,
   deleteSession,
@@ -168,6 +170,8 @@ function Setup({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(session);
+  const [link, setLink] = useState("");
+  const videoId = youtubeId(link);
 
   function patch(partial: Partial<Session>) {
     setDraft({ ...draft, ...partial });
@@ -255,13 +259,29 @@ function Setup({
         />
       </label>
 
+      <label className="field">
+        <span>YouTube link, only if you are labeling a video</span>
+        <input
+          inputMode="url"
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
+          placeholder="https://youtu.be/…"
+        />
+      </label>
+
       <p className="banner">
-        Start the phone’s voice recorder first. Then come back and tap the part
-        that is happening. A four-hour recording inside the browser is more
-        likely to be killed than a voice memo.
+        {link.trim() === ""
+          ? "Start the phone’s voice recorder first. Then come back and tap the part that is happening. A four-hour recording inside the browser is more likely to be killed than a voice memo."
+          : videoId
+            ? "Each mark is saved at the video’s time. No voice recorder is needed, but the video needs a network."
+            : "That does not look like a YouTube link."}
       </p>
 
-      <button className="primary" onClick={() => onStart(draft)}>
+      <button
+        className="primary"
+        disabled={link.trim() !== "" && !videoId}
+        onClick={() => onStart(videoId ? { ...draft, videoId } : draft)}
+      >
         Ready to mark
       </button>
       <button className="quiet" onClick={onCancel}>
@@ -281,7 +301,11 @@ function Logger({
   onEnd: (session: Session) => void;
 }) {
   const [now, setNow] = useState(Date.now());
-  const [picking, setPicking] = useState(session.marks.length === 0);
+  const video = session.videoId;
+  const [picking, setPicking] = useState(!video && session.marks.length === 0);
+  const [videoMs, setVideoMs] = useState<number | null>(null);
+  // When Jump was tapped: the part started then, not when it was found in the list.
+  const [jumpMs, setJumpMs] = useState<number | null>(null);
   const [lockNext, setLockNext] = useState(false);
 
   useEffect(() => {
@@ -325,18 +349,26 @@ function Logger({
     return () => window.removeEventListener("beforeunload", warn);
   }, [session.clockStartedAt, session.endedAt]);
 
-  const last = session.marks[session.marks.length - 1];
-  const lastSequence = [...session.marks]
+  // With a video, "now" follows the player, so seeking back shows the part there.
+  const reached = video
+    ? session.marks.filter((mark) => mark.atMs <= (videoMs ?? 0))
+    : session.marks;
+  const last = reached[reached.length - 1];
+  const lastSequence = [...reached]
     .reverse()
     .map((mark) => sectionById(mark.sectionId))
     .find((section) => section?.inSequence);
   const upcoming = nextInSequence(lastSequence?.id ?? null);
   const current = last ? sectionById(last.sectionId) : undefined;
-  const clock = session.clockStartedAt
-    ? elapsedMs(session.clockStartedAt, now)
-    : 0;
+  const clock = video
+    ? (videoMs ?? 0)
+    : session.clockStartedAt
+      ? elapsedMs(session.clockStartedAt, now)
+      : 0;
 
-  function markSection(section: Section) {
+  function markSection(section: Section, at: number | null = videoMs) {
+    // A live service ignores `at` and uses the wall clock.
+    if (video && at === null) return;
     const wall = new Date();
     const started = session.clockStartedAt ?? wall.toISOString();
     const mark: Mark = {
@@ -344,13 +376,17 @@ function Logger({
       sectionId: section.id,
       am: section.am,
       en: section.en,
-      atMs: session.clockStartedAt ? elapsedMs(started, wall.getTime()) : 0,
+      atMs: video
+        ? at!
+        : session.clockStartedAt
+          ? elapsedMs(started, wall.getTime())
+          : 0,
       wallClock: wall.toISOString(),
     };
     onChange({
       ...session,
       clockStartedAt: started,
-      marks: [...session.marks, mark],
+      marks: [...session.marks, mark].sort((a, b) => a.atMs - b.atMs),
     });
     setPicking(false);
   }
@@ -363,20 +399,20 @@ function Logger({
   }
 
   function undo() {
-    const marks = session.marks.slice(0, -1);
+    const marks = session.marks.filter((mark) => mark.id !== last?.id);
     onChange({
       ...session,
       marks,
       clockStartedAt: marks.length === 0 ? null : session.clockStartedAt,
     });
-    if (marks.length === 0) setPicking(true);
+    if (marks.length === 0 && !video) setPicking(true);
   }
 
   return (
-    <div className="logger">
+    <div className={video ? "logger with-video" : "logger"}>
       <div className="logger-top">
         <div>
-          <div className="clock">{session.clockStartedAt ? formatClock(clock) : "00:00"}</div>
+          <div className="clock">{formatClock(clock)}</div>
           <div className="faint">
             {session.church || "Church"}
             {session.clockStartedAt ? ` · started ${formatWall(session.clockStartedAt)}` : ""}
@@ -389,6 +425,14 @@ function Logger({
           End
         </button>
       </div>
+
+      {video ? (
+        <VideoPlayer
+          videoId={video}
+          startMs={session.marks[session.marks.length - 1]?.atMs ?? 0}
+          onTime={setVideoMs}
+        />
+      ) : null}
 
       <div className="now">
         {current ? (
@@ -404,8 +448,9 @@ function Logger({
             <p className="eyebrow">Waiting</p>
             <h1>Tap the part that is happening</h1>
             <p className="muted">
-              The clock starts on the first tap. Start the voice recorder just
-              before that.
+              {video
+                ? "Play the video. When a part starts, tap Jump and choose it."
+                : "The clock starts on the first tap. Start the voice recorder just before that."}
             </p>
           </>
         )}
@@ -413,7 +458,7 @@ function Logger({
 
       {session.marks.length > 0 ? (
         <div className="recent">
-          {session.marks.slice(-3).map((mark) => (
+          {reached.slice(-3).map((mark) => (
             <div key={mark.id}>
               <span>{mark.am}</span>
               <span>{formatClock(mark.atMs)}</span>
@@ -424,7 +469,11 @@ function Logger({
 
       <div className="dock">
         {upcoming ? (
-          <button className="primary" onClick={advance} disabled={!session.clockStartedAt}>
+          <button
+            className="primary"
+            onClick={advance}
+            disabled={!session.clockStartedAt || (!!video && videoMs === null)}
+          >
             Next · {upcoming.am}
             <small>{upcoming.en}</small>
           </button>
@@ -437,10 +486,17 @@ function Logger({
           </button>
         ) : null}
         <div className="dock-row">
-          <button className="secondary" onClick={undo} disabled={session.marks.length === 0}>
-            Undo last
+          <button className="secondary" onClick={undo} disabled={!last}>
+            {video ? "Remove this mark" : "Undo last"}
           </button>
-          <button className="secondary" onClick={() => setPicking(true)}>
+          <button
+            className="secondary"
+            disabled={!!video && videoMs === null}
+            onClick={() => {
+              setJumpMs(videoMs);
+              setPicking(true);
+            }}
+          >
             Jump
           </button>
         </div>
@@ -450,10 +506,10 @@ function Logger({
         <Picker
           currentId={current?.id ?? null}
           onClose={() => {
-            if (session.marks.length > 0) setPicking(false);
+            if (video || session.marks.length > 0) setPicking(false);
           }}
-          onPick={markSection}
-          canClose={session.marks.length > 0}
+          onPick={(section) => markSection(section, jumpMs)}
+          canClose={!!video || session.marks.length > 0}
         />
       ) : null}
     </div>
@@ -541,6 +597,13 @@ function Review({
         </p>
       </header>
 
+      {session.videoId ? (
+        <p className="muted">
+          Times are positions in{" "}
+          <a href={`https://youtu.be/${session.videoId}`}>the video</a>.
+        </p>
+      ) : (
+        <>
       <label className="field">
         <span>Voice memo was already running this many seconds</span>
         <input
@@ -559,6 +622,8 @@ function Review({
         If you pressed record, then tapped the first part three seconds later,
         enter 3. Each mark’s place in the audio file shifts by that much.
       </p>
+        </>
+      )}
 
       <label className="field">
         <span>Notes</span>

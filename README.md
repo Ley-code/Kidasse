@@ -18,6 +18,10 @@ The part list is the common order plus the Anaphora of the Apostles: preparation
 
 Twelve services like this, from a few churches, are enough to test whether a ten-second clip can name the part.
 
+## Label a video
+
+In **New service**, paste a YouTube link. The video plays inside the app and each mark is saved at the video’s time. Play it, tap **Jump** when a part starts, and use **Next** after that. This needs a network. The export has `videoId`, and `audioMs` is the position in the video.
+
 ## Correct the map
 
 `src/liturgy/sections.ts` is a working order, not a critical text. After the first Sunday with a deacon, fix any part that was hard to recognize.
