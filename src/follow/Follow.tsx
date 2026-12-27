@@ -23,6 +23,7 @@ export function Follow({ videoId, marks, onBack }: { videoId: string; marks: Nam
   const [error, setError] = useState("");
   const player = useRef<PlayerHandle | null>(null);
   const lockRef = useRef<Lock | null>(null);
+  const sought = useRef(-Infinity);
   useWakeLock();
 
   useEffect(() => {
@@ -93,7 +94,11 @@ export function Follow({ videoId, marks, onBack }: { videoId: string; marks: Nam
       const video = player.current;
       if (!current || !video) return;
       const target = current.seconds + Math.min((performance.now() - current.at) / 1000, 15);
-      if (Math.abs(video.seconds() - target) > 1.2) video.seek(target + 0.3);
+      // Give a seek time to load: seeking again while it buffers never finishes.
+      if (Math.abs(video.seconds() - target) > 2 && performance.now() - sought.current > 6000) {
+        sought.current = performance.now();
+        video.seek(target + 1);
+      }
       if (!video.playing()) video.play();
     }, 500);
     return () => window.clearInterval(timer);
@@ -139,10 +144,24 @@ export function Follow({ videoId, marks, onBack }: { videoId: string; marks: Nam
         )}
       </div>
 
-      {on && index && !empty ? (
-        <div className={position === null ? "frame waiting" : "frame"}>
-          <VideoPlayer videoId={videoId} startMs={0} muted onReady={(handle) => (player.current = handle)} />
+      {/* Mounted once the place is known, so the video loads there and not at the start. */}
+      {on && position !== null ? (
+        <div className="frame">
+          <VideoPlayer
+            videoId={videoId}
+            startMs={(position ?? 0) * 1000}
+            muted
+            onReady={(handle) => {
+              player.current = handle;
+              sought.current = -Infinity;
+            }}
+          />
         </div>
+      ) : null}
+      {position !== null ? (
+        <a className="faint" href={`https://youtu.be/${videoId}?t=${Math.floor(position)}`} target="_blank" rel="noreferrer">
+          Open this moment on YouTube
+        </a>
       ) : null}
       {position !== null && upcoming ? (
         <p className="faint">

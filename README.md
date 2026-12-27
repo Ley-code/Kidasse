@@ -22,6 +22,13 @@ Twelve services like this, from a few churches, are enough to test whether a ten
 
 In **New service**, paste a YouTube link. The video plays inside the app and each mark is saved at the video’s time. Play it, tap **Jump** when a part starts, and use **Next** after that. This needs a network. The export has `videoId`, and `audioMs` is the position in the video.
 
+## Follow a recording
+
+1. **Teach.** In **New service**, paste the YouTube link, tap **Teach by ear** and let the video play out loud (no headphones) in a quiet room. The app keeps fingerprints of what it hears, not audio. Teach only the stretch you want, or all of it. Mark the parts while it plays, or later: the follower takes part names from those marks.
+2. **Follow.** Go home, tap **ተከተል · Follow**, then **Start listening**, and play the same recording from anywhere you taught. The video picture jumps to that moment, so its on-screen text is your line.
+
+Learning is stored per device. **Save to move to another device** makes a file; **Load a learned recording** reads it. This recognizes that one recording. It does not follow a different choir or a live church service.
+
 ## Correct the map
 
 `src/liturgy/sections.ts` is a working order, not a critical text. After the first Sunday with a deacon, fix any part that was hard to recognize.

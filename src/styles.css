@@ -464,7 +464,6 @@ h1, h2, .eyebrow, .group-label {
 .status.sure::before { content: "● "; }
 
 .frame { border: 3px solid var(--gold); border-radius: 6px; overflow: hidden; }
-.frame.waiting { height: 0; border: 0; visibility: hidden; }
 .frame .video { max-height: none; pointer-events: none; }
 
 .teach { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }

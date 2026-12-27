@@ -43,6 +43,12 @@ All in `src/App.tsx`.
 
 Setup accepts a YouTube link; the session stores `videoId`, the logger embeds YouTube's player (`src/VideoPlayer.tsx`), and `atMs` is the video position. First source: `youtu.be/veHoV4b5qdc`, Janderebaw Media, 3 h 17 m teaching video with the responses as on-screen text. Audio is not downloaded; ask the channel before using its audio for training. It does not replace nave recordings.
 
+### Follower for a known recording (added 27 Dec 2026)
+
+`src/follow/`: landmark fingerprinting of 8 kHz mic audio (`fingerprint.ts`), pieces in IndexedDB (`reference.ts`), `Teach.tsx` (learns while the embedded video plays out loud), `Follow.tsx` (locks on, shows the part from the marks and seeks a muted embed to the moment). No audio is stored or downloaded. Tested only on synthetic chant; 10 s clips were placed within 0.2 s or reported "not sure", with rare wrong hits in heavy noise. Not yet tried with the real video's sound or in a room. It matches the same recording only; following a live church service still needs the section classifier below.
+
+UI art in `public/art/` is from the Met's open-access collection (CC0): objects 477148 (leaf), 318333 (cross).
+
 ### Section model
 
 `src/liturgy/sections.ts` is a working map, not a critical text. Order follows the common Ethiopian Qidase plus the Anaphora of the Apostles: preparation, liturgy of the word, anaphora, communion, dismissal. Shape follows Brightman’s Ethiopic liturgy and the parish split into preparation, readings, and anaphora. Correct it with a deacon after the first real Sunday. Do not treat the Ge'ez `cue` strings as the full prayer.
