@@ -24,7 +24,7 @@ npm run build
 npm run preview  # phone: http://<this-computer>:4173, then Add to Home Screen
 ```
 
-The PWA is what makes it usable in church after one online visit, but only when served over HTTPS. On the LAN `http://` address there is no service worker and no wake lock (checked in headless Chrome, 27 Dec 2026). The app is not hosted anywhere yet; that is needed before the first Sunday. Microphone-in-the-browser was rejected on purpose: a 3–4 hour `MediaRecorder` session gets killed. The voice memo is the audio. `audioLeadMs` is how many milliseconds that memo was already running when the logger clock started. Position in the audio file is `atMs + audioLeadMs`.
+The PWA is what makes it usable in church after one online visit, but only when served over HTTPS. On the LAN `http://` address there is no service worker and no wake lock (checked in headless Chrome, 27 Dec 2026). It is hosted at https://kidase.vercel.app (Vercel project `kidase`, deployed by CLI with `npx vercel deploy --prod`; `.vercelignore` keeps this file out of the upload). Microphone-in-the-browser was rejected on purpose: a 3–4 hour `MediaRecorder` session gets killed. The voice memo is the audio. `audioLeadMs` is how many milliseconds that memo was already running when the logger clock started. Position in the audio file is `atMs + audioLeadMs`.
 
 ### Environment gotcha on this machine
 
