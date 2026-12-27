@@ -12,10 +12,14 @@ import {
   type Section,
   type ZemaMode,
 } from "./liturgy/sections";
-import { downloadJson } from "./session/export";
+import { downloadJson, saveFile } from "./session/export";
 import { newId } from "./session/id";
 import { youtubeId } from "./session/youtube";
-import { VideoPlayer } from "./VideoPlayer";
+import { VideoPlayer, type PlayerHandle } from "./VideoPlayer";
+import { Follow } from "./follow/Follow";
+import { Teach } from "./follow/Teach";
+import { useWakeLock } from "./follow/wake";
+import { packReference, taughtVideos, unpackReference, type Named } from "./follow/reference";
 import {
   blankSession,
   deleteSession,
@@ -31,11 +35,41 @@ type Screen =
   | { name: "home" }
   | { name: "setup"; session: Session }
   | { name: "log"; session: Session }
-  | { name: "review"; session: Session };
+  | { name: "review"; session: Session }
+  | { name: "follow"; videoId: string };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [sessions, setSessions] = useState<Session[]>(() => listSessions());
+
+  const [taught, setTaught] = useState<{ videoId: string; seconds: number }[]>([]);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (screen.name === "home") void taughtVideos().then(setTaught);
+  }, [screen.name, message]);
+
+  /** Part times for a video, from every labeling of it and from imported files. */
+  function marksFor(videoId: string): Named[] {
+    const own = sessions
+      .filter((session) => session.videoId === videoId)
+      .flatMap((session) => session.marks.map(({ sectionId, atMs }) => ({ sectionId, atMs })));
+    return own.length ? own : importedMarks(videoId);
+  }
+
+  async function share(videoId: string) {
+    const file = await packReference(videoId, marksFor(videoId));
+    saveFile(`kidase-reference-${videoId}.json`, JSON.stringify(file));
+  }
+
+  async function receive(file: File) {
+    try {
+      const { videoId, marks } = await unpackReference(await file.text());
+      localStorage.setItem(`kidase.marks.${videoId}`, JSON.stringify(marks));
+      setMessage(`Loaded ${file.name}`);
+    } catch (reason) {
+      setMessage((reason as Error).message);
+    }
+  }
 
   function refresh(next: Session) {
     saveSession(next);
@@ -87,18 +121,45 @@ export function App() {
     );
   }
 
+  if (screen.name === "follow") {
+    return (
+      <Follow
+        videoId={screen.videoId}
+        marks={marksFor(screen.videoId)}
+        onBack={() => setScreen({ name: "home" })}
+      />
+    );
+  }
+
   const resume = openSession();
 
   return (
     <main className="app">
-      <header className="stack">
-        <p className="eyebrow">Kidase</p>
-        <h1>Mark the part you hear</h1>
-        <p className="muted">
-          Record the service with your phone’s voice app. Tap each part as it
-          starts. Those taps are the training data for the follower.
-        </p>
+      <header className="hero">
+        <img src="/art/leaf.jpg" alt="Painted leaf from a 14th-century Ethiopian Gospel book" />
+        <h1>ቅዳሴ</h1>
+        <p>Kidase · follow the service</p>
       </header>
+      <div className="harag" />
+
+      {taught.map((video) => (
+        <section className="card stack" key={video.videoId}>
+          <p className="eyebrow">Learned by ear · {formatClock(video.seconds * 1000)}</p>
+          <button className="primary" onClick={() => setScreen({ name: "follow", videoId: video.videoId })}>
+            ተከተል · Follow
+            <small>Listens and finds the part and the line</small>
+          </button>
+          <button className="quiet" onClick={() => void share(video.videoId)}>
+            Save to move to another device
+          </button>
+        </section>
+      ))}
+      {taught.length === 0 ? (
+        <p className="banner">
+          To follow a recording, first teach it: New service, paste the YouTube
+          link, then Teach by ear.
+        </p>
+      ) : null}
 
       {!window.isSecureContext ? (
         <p className="banner">
@@ -130,6 +191,20 @@ export function App() {
         New service
       </button>
 
+      <label className="quiet file">
+        Load a learned recording
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void receive(file);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      {message ? <p className="faint">{message}</p> : null}
+
       {sessions.length > 0 ? (
         <section className="stack">
           <h2>Saved</h2>
@@ -150,12 +225,8 @@ export function App() {
             ))}
           </div>
         </section>
-      ) : (
-        <p className="muted">
-          The first useful recording is one full Sunday, labeled by someone who
-          can follow the Qidase.
-        </p>
-      )}
+      ) : null}
+      <p className="faint">Art: The Metropolitan Museum of Art, public domain (CC0).</p>
     </main>
   );
 }
@@ -306,6 +377,7 @@ function Logger({
   const [videoMs, setVideoMs] = useState<number | null>(null);
   // When Jump was tapped: the part started then, not when it was found in the list.
   const [jumpMs, setJumpMs] = useState<number | null>(null);
+  const [player, setPlayer] = useState<PlayerHandle | null>(null);
   const [lockNext, setLockNext] = useState(false);
 
   useEffect(() => {
@@ -313,31 +385,7 @@ function Logger({
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    let cancelled = false;
-
-    async function claim() {
-      if (!("wakeLock" in navigator) || cancelled) return;
-      try {
-        lock = await navigator.wakeLock.request("screen");
-      } catch {
-        lock = null;
-      }
-    }
-
-    function onVisible() {
-      if (document.visibilityState === "visible") void claim();
-    }
-
-    void claim();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisible);
-      void lock?.release();
-    };
-  }, []);
+  useWakeLock();
 
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) {
@@ -409,7 +457,7 @@ function Logger({
   }
 
   return (
-    <div className={video ? "logger with-video" : "logger"}>
+    <div className={video ? "night logger with-video" : "night logger"}>
       <div className="logger-top">
         <div>
           <div className="clock">{formatClock(clock)}</div>
@@ -431,8 +479,11 @@ function Logger({
           videoId={video}
           startMs={session.marks[session.marks.length - 1]?.atMs ?? 0}
           onTime={setVideoMs}
+          onReady={setPlayer}
         />
       ) : null}
+
+      {video ? <Teach videoId={video} player={player} /> : null}
 
       <div className="now">
         {current ? (
@@ -672,4 +723,12 @@ function Review({
       </button>
     </main>
   );
+}
+
+function importedMarks(videoId: string): Named[] {
+  try {
+    return JSON.parse(localStorage.getItem(`kidase.marks.${videoId}`) ?? "[]") as Named[];
+  } catch {
+    return [];
+  }
 }

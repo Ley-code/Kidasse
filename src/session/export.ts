@@ -49,15 +49,16 @@ export function exportPayload(session: Session) {
   };
 }
 
-export function downloadJson(session: Session) {
-  const blob = new Blob([JSON.stringify(exportPayload(session), null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
+export function saveFile(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${sessionFilename(session)}.json`;
+  link.download = name;
   link.click();
   // Some phones start the download late; revoking at once can cancel it.
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function downloadJson(session: Session) {
+  saveFile(`${sessionFilename(session)}.json`, JSON.stringify(exportPayload(session), null, 2));
 }

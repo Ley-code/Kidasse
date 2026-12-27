@@ -1,9 +1,16 @@
 import { useEffect, useRef } from "react";
 
-type Player = { getCurrentTime?: () => number; destroy: () => void };
+type YouTubePlayer = {
+  getCurrentTime?: () => number;
+  getPlayerState: () => number;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  playVideo: () => void;
+  mute: () => void;
+  destroy: () => void;
+};
 
 type YouTubeApi = {
-  Player: new (element: HTMLElement, options: object) => Player;
+  Player: new (element: HTMLElement, options: object) => YouTubePlayer;
 };
 
 declare global {
@@ -12,6 +19,13 @@ declare global {
     onYouTubeIframeAPIReady?: () => void;
   }
 }
+
+export type PlayerHandle = {
+  seconds: () => number;
+  playing: () => boolean;
+  seek: (seconds: number) => void;
+  play: () => void;
+};
 
 let api: Promise<YouTubeApi> | null = null;
 
@@ -34,20 +48,24 @@ function loadApi(): Promise<YouTubeApi> {
 export function VideoPlayer({
   videoId,
   startMs,
+  muted = false,
   onTime,
+  onReady,
 }: {
   videoId: string;
   startMs: number;
+  muted?: boolean;
   /** Position in the video, or null while the player is not ready. */
-  onTime: (ms: number | null) => void;
+  onTime?: (ms: number | null) => void;
+  onReady?: (player: PlayerHandle | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const start = useRef(startMs);
-  const report = useRef(onTime);
-  report.current = onTime;
+  const callbacks = useRef({ onTime, onReady });
+  callbacks.current = { onTime, onReady };
 
   useEffect(() => {
-    let player: Player | null = null;
+    let player: YouTubePlayer | null = null;
     let timer = 0;
     let cancelled = false;
 
@@ -58,12 +76,23 @@ export function VideoPlayer({
         host.current.replaceChildren(target);
         player = new youtube.Player(target, {
           videoId,
-          playerVars: { playsinline: 1, start: Math.floor(start.current / 1000) },
+          playerVars: {
+            playsinline: 1,
+            start: Math.floor(start.current / 1000),
+            ...(muted ? { mute: 1, autoplay: 1, controls: 0 } : {}),
+          },
           events: {
             onReady: () => {
+              if (muted) player?.mute();
+              callbacks.current.onReady?.({
+                seconds: () => player?.getCurrentTime?.() ?? 0,
+                playing: () => player?.getPlayerState() === 1,
+                seek: (seconds) => player?.seekTo(seconds, true),
+                play: () => player?.playVideo(),
+              });
               timer = window.setInterval(() => {
                 const seconds = player?.getCurrentTime?.();
-                if (seconds !== undefined) report.current(Math.round(seconds * 1000));
+                if (seconds !== undefined) callbacks.current.onTime?.(Math.round(seconds * 1000));
               }, 250);
             },
           },
@@ -77,10 +106,11 @@ export function VideoPlayer({
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      callbacks.current.onReady?.(null);
+      callbacks.current.onTime?.(null);
       player?.destroy();
-      report.current(null);
     };
-  }, [videoId]);
+  }, [videoId, muted]);
 
   return <div className="video" ref={host} />;
 }

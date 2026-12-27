@@ -12,8 +12,8 @@ export default defineConfig({
         name: "Kidase logger",
         short_name: "Kidase",
         description: "Mark which part of the Qidase is happening, while a voice recording runs.",
-        theme_color: "#141210",
-        background_color: "#141210",
+        theme_color: "#1d120c",
+        background_color: "#1d120c",
         display: "standalone",
         start_url: "/",
         icons: [
@@ -26,7 +26,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,woff,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,jpg,woff,woff2}"],
       },
     }),
   ],

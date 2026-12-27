@@ -1,18 +1,36 @@
 :root {
-  color-scheme: dark;
-  --bg: #141210;
-  --bg-raised: #221e1a;
-  --line: #3a342c;
-  --text: #f4efe6;
-  --muted: #a89b8c;
-  --faint: #6f655c;
-  --gold: #e0b44a;
-  --gold-ink: #231b08;
-  --danger: #e08a7a;
-  --ok: #b7c9a1;
+  /* Manuscript: parchment, iron-gall ink, the rubric red, gold and green of the harag. */
+  --bg: #efe2c4;
+  --bg-raised: #f8efd8;
+  --line: #c3a46b;
+  --text: #2a170d;
+  --muted: #6a4a30;
+  --faint: #8a6c4a;
+  --rubric: #9c2414;
+  --gold: #e2a923;
+  --gold-ink: #2a170d;
+  --green: #2f5d3a;
+  --danger: #9c2414;
   font-family: "Noto Sans Ethiopic", "Iowan Old Style", Palatino, serif;
   background: var(--bg);
   color: var(--text);
+}
+
+/* By candlelight, for marking and following inside a dim church. */
+.night {
+  --bg: #1d120c;
+  --bg-raised: #2c1c12;
+  --line: #5c4123;
+  --text: #f6e9c9;
+  --muted: #cdb48a;
+  --faint: #97805c;
+  --rubric: #e8735a;
+  color: var(--text);
+  color-scheme: dark;
+}
+
+body:has(.night) {
+  background: #1d120c;
 }
 
 * {
@@ -48,6 +66,7 @@ button:disabled {
 }
 
 .app {
+  color: var(--text);
   max-width: 32rem;
   margin: 0 auto;
   min-height: 100dvh;
@@ -317,7 +336,7 @@ textarea {
 }
 
 .banner {
-  background: #2a2418;
+  background: var(--bg-raised);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 14px;
@@ -357,3 +376,97 @@ textarea {
 .with-video .now h1 {
   font-size: 1.5rem;
 }
+
+h1, h2, .session-card strong, .section-btn strong {
+  font-family: "Noto Serif Ethiopic", "Noto Sans Ethiopic", serif;
+}
+
+h1, h2, .eyebrow, .group-label {
+  color: var(--rubric);
+}
+
+.eyebrow { font-weight: 600; }
+
+.primary {
+  border: 2px solid var(--rubric);
+  box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 0 4px var(--rubric);
+  border-radius: 8px;
+}
+
+.secondary, .session-card, .banner, input, select, textarea { border-radius: 8px; }
+
+.choice[aria-pressed="true"] {
+  background: var(--rubric);
+  border-color: var(--rubric);
+  color: #fdf3da;
+}
+
+.hero { text-align: center; }
+
+.hero img {
+  width: min(62%, 15rem);
+  border-radius: 999px 999px 6px 6px;
+  border: 3px solid var(--rubric);
+  box-shadow: 0 0 0 4px var(--gold), 0 0 0 6px var(--green), 0 10px 24px #2a170d55;
+  margin: 8px 0 14px;
+}
+
+.hero h1 { font-size: 3.2rem; font-weight: 700; line-height: 1.1; }
+.hero p { color: var(--muted); }
+
+/* Harag: the plaited band that heads a manuscript page. */
+.harag, .night.logger::before, .night.follow::before {
+  content: "";
+  display: block;
+  flex-shrink: 0;
+  height: 14px;
+  border-block: 2px solid #2a170d;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 6px, #9c2414 6px 10px, transparent 10px 16px),
+    repeating-linear-gradient(-45deg, #e2a923 0 6px, #2f5d3a 6px 10px, #e2a923 10px 16px);
+}
+
+.night.logger::before, .night.follow::before { margin-bottom: 8px; }
+
+.card {
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--bg-raised);
+}
+
+.file { display: block; cursor: pointer; text-align: center; }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.follow {
+  min-height: 100dvh;
+  max-width: 32rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));
+}
+
+.follow .now { text-align: center; align-items: center; padding: 8px 0; }
+.follow .now h1 { font-size: 2.6rem; }
+
+.medallion {
+  width: 9rem;
+  height: 9rem;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 3px solid var(--gold);
+}
+
+.status { color: var(--faint); }
+.status.sure { color: #9fc79a; }
+.status.sure::before { content: "● "; }
+
+.frame { border: 3px solid var(--gold); border-radius: 6px; overflow: hidden; }
+.frame.waiting { height: 0; border: 0; visibility: hidden; }
+.frame .video { max-height: none; pointer-events: none; }
+
+.teach { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.teach .secondary { padding: 8px 14px; }
+.teach .live { border-color: var(--gold); }
